@@ -8,16 +8,16 @@
 ![Delta Lake](https://img.shields.io/badge/Delta%20Lake-00ADD8?style=flat-square)
 ![Unity Catalog](https://img.shields.io/badge/Unity%20Catalog-333333?style=flat-square&logo=databricks&logoColor=white)
 
-ShopVista is an e-commerce data engineering project that takes raw CSVs from Azure Data Lake Storage Gen2 (ADLS Gen2) and turns them into analytics-ready Delta tables. I built separate workflows for order-item transactions and reference data, then added a daily sales summary grouped by date and currency.
+ShopVista is an e-commerce data engineering project that takes raw CSVs from Azure Data Lake Storage Gen2 (ADLS Gen2) and turns them into analytics-ready Delta tables. I built separate workflows for order-item transactions and reference data, then added a daily sales summary grouped by date and currency. A separate monthly workflow prepares returns and shipments for analysis.
 
 ## Results
 
 | Evidence | Result |
 | --- | --- |
-| Gold order-item fact table | **1,188,115 rows** in `gld_fact_order_items` |
-| Databricks Jobs | A **manually launched** refresh succeeded in **3m 51s**, with both fact and dimension tasks successful |
+| Gold order-item fact table | [**1,188,115 order-item rows**](docs/evidence/gold-order-item-count.png) in `gld_fact_order_items` |
+| Daily refresh job | [Successful manual run in **3m 51s**](docs/evidence/successful-refresh-run.png), with both fact and dimension tasks successful |
 | Daily sales summary | Quantity, gross sales, discounts, tax, and net sales grouped by date and currency |
-
+| Monthly returns and shipments | **20,194 return rows** and **679,731 shipment rows** in Gold; no new rows on a no-new-file rerun |
 
 ## Architecture
 
@@ -49,6 +49,18 @@ flowchart LR
 - **Orchestration:** Databricks Jobs runs the fact and dimension refreshes.
 
 
+## Monthly returns and shipments
+
+`monthly_job` runs a separate Bronze → Silver → Gold workflow for monthly returns and shipment CSVs. It does not modify the daily order-item or reference-data workflows.
+
+| Layer | Returns and shipments |
+| --- | --- |
+| Bronze | Databricks Auto Loader ingests CSVs from `order_returns/landing` and `order_shipments/landing`. Each feed has its own checkpoint. |
+| Silver | Casts dates and timestamps, trims and uppercases return reasons and carriers, and uses insert-only Delta merges. Returns are keyed by `order_id`, `order_dt`, and `return_ts`; shipments are keyed by `shipment_id`. |
+| Gold | `gld_order_returns` adds a date key, days to return, and 15-day policy flags. `gld_order_shipments` classifies carriers and flags weekend orders using `order_dt`, not a shipment date. |
+
+The first verified Gold load contained **20,194 return rows** and **679,731 shipment rows**, with zero rule mismatches and no negative return durations. A subsequent manual run with no new files completed in **1m 24s** and left both Gold row counts unchanged. This was a rerun check, not a full-load benchmark.
+
 ## Setup and run order
 
 This project requires an Azure Databricks workspace with Unity Catalog and access to an ADLS Gen2 container. Before running the notebooks, replace the public placeholders with your own Azure storage values:
@@ -63,8 +75,4 @@ Use the same catalog name across all notebooks. Run the setup notebooks first, t
 - Dimensions: `dim_bronze` → `dim_silver` → `dim_gold`
 - Order items: `fact_bronze` → `fact_silver` → `fact_gold` → `daily_summary`
 
-The documented refresh was launched manually. The Databricks job schedule is currently paused.
-
-
-| Gold order-item fact table | [1,188,115 order-item rows](docs/evidence/gold-order-item-count.png) |
-| Databricks Jobs | [Successful manual refresh in 3m 51s](docs/evidence/successful-refresh-run.png) |
+- Monthly returns and shipments: `monthly_bronze` → `monthly_silver` → `monthly_gold`
