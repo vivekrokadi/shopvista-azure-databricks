@@ -42,43 +42,46 @@ spark.sql(f"USE CATALOG {catalog_name}")
 
 # COMMAND ----------
 
-%sql
+# MAGIC %sql
+# MAGIC
+# MAGIC CREATE OR REPLACE TABLE gold.gld_dim_products AS
+# MAGIC
+# MAGIC WITH brands_categories AS (
+# MAGIC   SELECT
+# MAGIC     b.brand_name,
+# MAGIC     b.brand_code,
+# MAGIC     c.category_name,
+# MAGIC     c.category_code
+# MAGIC   FROM v_brands b
+# MAGIC   INNER JOIN v_category c
+# MAGIC   ON
+# MAGIC     b.category_code = c.category_code
+# MAGIC )
+# MAGIC SELECT
+# MAGIC   p.product_id,
+# MAGIC   p.sku,
+# MAGIC   p.category_code,
+# MAGIC   COALESCE(bc.category_name, 'Not Available') AS category_name,
+# MAGIC   p.brand_code,
+# MAGIC   COALESCE(bc.brand_name, 'Not Available')   AS brand_name,
+# MAGIC   p.color,
+# MAGIC   p.size,
+# MAGIC   p.material,
+# MAGIC   p.weight_grams,
+# MAGIC   p.length_cm,
+# MAGIC   p.width_cm,
+# MAGIC   p.height_cm,
+# MAGIC   p.rating_count,
+# MAGIC   p.file_name,
+# MAGIC   p.ingest_timestamp
+# MAGIC FROM v_products p
+# MAGIC LEFT JOIN brands_categories bc
+# MAGIC   ON p.brand_code = bc.brand_code;
 
-CREATE OR REPLACE TABLE gold.gld_dim_products AS
-brands_categories AS (
-    SELECT
-    b.brand_name,
-    b.brand_code,
-    c.category_name,
-    c.category_code
-    FROM v_brands b
-    INNER JOIN v_category c
-    ON
-    b.category_code = c.category_code
-)
-SELECT
-p.product_id,
-p.sku,
-p.category_code,
-COALESCE(bc.category_name, 'Not Available') AS category_name,
-p.brand_code,
-COALESCE(bc.brand_name, 'Not Available')   AS brand_name,
-p.color,
-p.size,
-p.material,
-p.weight_grams,
-p.length_cm,
-p.width_cm,
-p.height_cm,
-p.rating_count,
-p.file_name,
-p.ingest_timestamp
-FROM v_products p
-LEFT JOIN brands_categories bc
- ON p.brand_code = bc.brand_code;
+# COMMAND ----------
 
-
-## **Customers**
+# MAGIC %md
+# MAGIC ## **Customers**
 
 # COMMAND ----------
 
@@ -119,6 +122,7 @@ canada_region = {
     "BC": "West", "AB": "West", "ON": "East", "QC": "East", "NS": "East", "IL": "Other"
 }
 
+# Combine into a master dictionary
 country_state_map = {
     "India": india_region,
     "Australia": australia_region,
@@ -129,9 +133,11 @@ country_state_map = {
     "Canada": canada_region
 }  
 
+# COMMAND ----------
 
 country_state_map
 
+# COMMAND ----------
 
 rows = []
 for country, states in country_state_map.items():
@@ -139,15 +145,18 @@ for country, states in country_state_map.items():
         rows.append(Row(country=country, state=state_code, region=region))
 rows[:10]     
 
+# COMMAND ----------
 
 df_region_mapping = spark.createDataFrame(rows)
 
 df_region_mapping.show(truncate=False)
 
+# COMMAND ----------
 
 df_silver = spark.table(f'{catalog_name}.silver.slv_customers')
 display(df_silver.limit(5))
 
+# COMMAND ----------
 
 df_gold = df_silver.join(df_region_mapping, on=['country', 'state'], how='left')
 
@@ -155,15 +164,24 @@ df_gold = df_gold.fillna({'region': 'Other'})
 
 display(df_gold.limit(5))
 
+# COMMAND ----------
 
 df_gold.write.format("delta") \
     .mode("overwrite") \
     .option("mergeSchema", "true") \
     .saveAsTable(f"{catalog_name}.gold.gld_dim_customers")
 
-## **Date/Calendar**
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ## **Date/Calendar**
+
+# COMMAND ----------
+
 df_silver = spark.table(f'{catalog_name}.silver.slv_calendar')
 display(df_silver.limit(5))
+
+# COMMAND ----------
 
 df_gold = df_silver.withColumn("date_id", F.date_format(F.col("date"), "yyyyMMdd").cast("int"))
 
@@ -176,17 +194,23 @@ df_gold = df_gold.withColumn(
 
 display(df_gold.limit(5))
 
+# COMMAND ----------
+
 desired_columns_order = ["date_id", "date", "year", "month_name", "day_name", "is_weekend", "quarter", "week", "_ingested_at", "_source_file"]
 
 df_gold = df_gold.select(desired_columns_order)
 
 display(df_gold.limit(5))
 
+# COMMAND ----------
+
 df_gold.write.format("delta") \
     .mode("overwrite") \
     .option("mergeSchema", "true") \
     .saveAsTable(f"{catalog_name}.gold.gld_dim_date")
 
-%sql
+# COMMAND ----------
 
-DESCRIBE EXTENDED ecommerce.gold.gld_dim_date;
+# MAGIC %sql
+# MAGIC
+# MAGIC DESCRIBE EXTENDED ecommerce.gold.gld_dim_date;

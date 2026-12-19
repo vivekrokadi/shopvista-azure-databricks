@@ -47,3 +47,24 @@ flowchart LR
 - **Silver:** PySpark standardizes formats and deduplicates order-item rows using `order_id` and `item_seq`.
 - **Gold:** The order-item fact consumes Silver changes and upserts by transaction ID and item sequence. Gold also includes product, customer, and date dimensions.
 - **Orchestration:** Databricks Jobs runs the fact and dimension refreshes.
+
+
+## Setup and run order
+
+This project requires an Azure Databricks workspace with Unity Catalog and access to an ADLS Gen2 container. Before running the notebooks, replace the public placeholders with your own Azure storage values:
+
+- Storage account: `<storage-account-name>`
+- Container: `<container-name>`
+- Catalog managed location: `abfss://<container-name>@<storage-account-name>.dfs.core.windows.net/<managed-folder>/`
+- Raw external volume location: `abfss://<container-name>@<storage-account-name>.dfs.core.windows.net/<raw-landing-folder>/`
+
+Use the same catalog name across all notebooks. Run the setup notebooks first, then run each workflow in order:
+
+- Dimensions: `dim_bronze` → `dim_silver` → `dim_gold`
+- Order items: `fact_bronze` → `fact_silver` → `fact_gold` → `daily_summary`
+
+The documented refresh was launched manually. The Databricks job schedule is currently paused.
+
+
+| Gold order-item fact table | [1,188,115 order-item rows](docs/evidence/gold-order-item-count.png) |
+| Databricks Jobs | [Successful manual refresh in 3m 51s](docs/evidence/successful-refresh-run.png) |

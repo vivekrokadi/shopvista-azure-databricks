@@ -5,9 +5,9 @@ from delta.tables import DeltaTable
 
 # COMMAND ----------
 
-dbutils.widgets.text("catalog_name", "", "Catalog Name")
-dbutils.widgets.text("storage_account_name", "", "Storage Account Name")
-dbutils.widgets.text("container_name", "", "Container Name")
+dbutils.widgets.text("catalog_name", "<catalog-name>", "Catalog Name")
+dbutils.widgets.text("storage_account_name",  "<storage-account-name>", "Storage Account Name")
+dbutils.widgets.text("container_name", "<container-name>", "Container Name")
 
 # COMMAND ----------
 

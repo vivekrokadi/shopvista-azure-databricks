@@ -1,18 +1,19 @@
-%sql 
+# Databricks notebook source
+# MAGIC %sql 
+# MAGIC
+# MAGIC CREATE CATALOG IF NOT EXISTS ecommerce
+# MAGIC MANAGED LOCATION '<location-path>'
+# MAGIC
 
-CREATE CATALOG IF NOT EXISTS ecommerce
-MANAGED LOCATION ''
+# COMMAND ----------
 
+# MAGIC %sql
+# MAGIC
+# MAGIC use catalog ecommerce
 
+# COMMAND ----------
 
-
-%sql
-
-use catalog ecommerce
-
-
-
-%sql
-create schema if not exists ecommerce.bronze;
-create schema if not exists ecommerce.silver;
-create schema if not exists ecommerce.gold;
+# MAGIC %sql
+# MAGIC create schema if not exists ecommerce.bronze;
+# MAGIC create schema if not exists ecommerce.silver;
+# MAGIC create schema if not exists ecommerce.gold;
